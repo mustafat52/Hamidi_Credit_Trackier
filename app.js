@@ -177,11 +177,21 @@ function enterApp(animate) {
   if (animate) showWelcome();
   load(); iosHint();
 }
+function loginMsg(err) {
+  const m = String(err && err.message || err || "");
+  if (/invalid login credentials/i.test(m)) return "Wrong email or password. If you are sure they are right, check that this user exists in your Supabase project (Authentication → Users).";
+  if (/not confirmed/i.test(m)) return "This user's email is not confirmed. In Supabase open Authentication → Users, click the user's ⋯ menu and choose Confirm email.";
+  if (/api key|apikey|jwt/i.test(m)) return "The Supabase key is wrong. Check SUPABASE_ANON_KEY in your settings, then redeploy.";
+  if (/fetch|network|failed|load/i.test(m)) return "Cannot reach Supabase. Check SUPABASE_URL and your internet connection.";
+  return m || "Could not sign in.";
+}
 $("#lf").onsubmit = async e => {
   e.preventDefault(); $("#le").textContent = ""; $("#lb").textContent = "Signing in…";
-  const { error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value });
+  let error = null;
+  try { ({ error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value })); }
+  catch (x) { error = x; }
   $("#lb").textContent = "Sign in";
-  error ? $("#le").textContent = "Wrong email or password. Try again." : enterApp(true);
+  error ? $("#le").textContent = loginMsg(error) : enterApp(true);
 };
 $("#out").onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem(CK); } catch {} setOffline(false); view = null; loaded = false; lastTotal = 0; $("#app").classList.add("hide"); $("#login").classList.remove("hide"); $("#pw").value = ""; };
 (async () => {
