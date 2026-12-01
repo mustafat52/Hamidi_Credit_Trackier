@@ -9,6 +9,15 @@ if (fs.existsSync(".env")) {
   }
 }
 const e = process.env, demo = String(e.DEMO_MODE).toLowerCase() === "true";
+// tidy common copy/paste mistakes in the Supabase URL
+if (e.SUPABASE_URL) {
+  let u = e.SUPABASE_URL.trim().replace(/^["']|["']$/g, "");
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  const m = u.match(/^(https?:\/\/[^\/]+)/i); u = m ? m[1] : u;
+  e.SUPABASE_URL = u;
+  if (!/\.supabase\.(co|in)$/i.test(u) && !/localhost|127\.0\.0\.1/.test(u)) console.warn("! SUPABASE_URL looks unusual: " + u + "  (expected https://xxxx.supabase.co)");
+}
+if (e.SUPABASE_ANON_KEY) e.SUPABASE_ANON_KEY = e.SUPABASE_ANON_KEY.trim().replace(/^["']|["']$/g, "");
 
 if (!demo && (!e.SUPABASE_URL || !e.SUPABASE_ANON_KEY || e.SUPABASE_URL.includes("YOUR-PROJECT"))) {
   console.error("\n✗ SUPABASE_URL and SUPABASE_ANON_KEY are required when DEMO_MODE is not true.\n  Set them in .env (local) or Vercel > Settings > Environment Variables.\n");

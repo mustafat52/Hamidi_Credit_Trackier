@@ -182,7 +182,7 @@ function loginMsg(err) {
   if (/invalid login credentials/i.test(m)) return "Wrong email or password. If you are sure they are right, check that this user exists in your Supabase project (Authentication → Users).";
   if (/not confirmed/i.test(m)) return "This user's email is not confirmed. In Supabase open Authentication → Users, click the user's ⋯ menu and choose Confirm email.";
   if (/api key|apikey|jwt/i.test(m)) return "The Supabase key is wrong. Check SUPABASE_ANON_KEY in your settings, then redeploy.";
-  if (/fetch|network|failed|load/i.test(m)) return "Cannot reach Supabase. Check SUPABASE_URL and your internet connection.";
+  if (/fetch|network|failed|load/i.test(m)) return "Cannot reach Supabase at " + (CFG.url || "(no URL set)") + ". Check SUPABASE_URL and your internet connection.";
   return m || "Could not sign in.";
 }
 $("#lf").onsubmit = async e => {
