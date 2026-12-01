@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output & deps
+dist/
+node_modules/
+
+# vercel / os / editor
+.vercel/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
