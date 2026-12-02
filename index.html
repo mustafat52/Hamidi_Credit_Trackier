@@ -137,6 +137,15 @@ dialog h2{font-size:30px;margin-bottom:16px}
 .hint{position:fixed;left:14px;right:14px;bottom:calc(14px + var(--sb));z-index:70;display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--ink);color:#fff;border-radius:18px;padding:14px 16px;font-size:14px;line-height:1.4;box-shadow:0 18px 30px -10px rgba(21,18,26,.6)}
 .hint button{color:var(--blush);font-size:20px;padding:0 4px}
 .bar .r{display:flex;gap:10px}
+.pcard{cursor:pointer}
+.nmrow{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+.pcard .nm{max-width:100%}
+.nonum{display:inline-flex;align-items:center;gap:5px;font-size:12px;background:#fff4d6;color:#7a5b00;border-radius:99px;padding:3px 10px 3px 8px}
+.nonum svg{width:13px;height:13px}
+.nudge{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff4d6;color:#6b4e00;border-radius:18px;padding:14px 16px;margin-top:16px;font-size:14px;line-height:1.35;animation:up .6s .1s var(--ease) both}
+.nudge b{font-weight:600}
+.chips{overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}
 </style>
 </head>
@@ -168,9 +177,10 @@ dialog h2{font-size:30px;margin-bottom:16px}
 
 <div class="hint hide" id="ioshint"><span>Install this app: tap <b>Share</b>, then <b>Add to Home Screen</b>.</span><button id="hx" aria-label="Close">✕</button></div>
 
-<dialog id="dp"><form method="dialog" id="fp"><h2>New party</h2>
+<dialog id="dp"><form method="dialog" id="fp"><h2 id="dpt">New party</h2>
   <label class="fld"><span>Name</span><input name="name" required autocomplete="off"></label>
   <label class="fld"><span>WhatsApp number</span><input name="phone" inputmode="tel" placeholder="98xxxxxxxx"></label>
+  <div class="err" id="pe"></div>
   <div class="two"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Save party</button></div></form></dialog>
 
 <dialog id="de"><form method="dialog" id="fe"><h2 id="det"></h2>

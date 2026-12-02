@@ -12,6 +12,7 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M15 18l-6-6 6-6"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
   up: '<path d="M7 17L17 7M8 7h9v9"/>', down: '<path d="M17 7L7 17M16 17H7V8"/>', trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   wa: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
@@ -64,15 +65,19 @@ function render() {
 function renderList() {
   const owing = parties.filter(p => balOf(p.id) > 0);
   const total = owing.reduce((s, p) => s + balOf(p.id), 0);
+  const nonum = parties.filter(p => !(p.phone || "").trim()).length;
+  if (flt === "nonum" && !nonum) flt = "all";
   const month = today().slice(0, 7);
   const recv = entries.filter(e => e.kind === "payment" && e.entry_date.startsWith(month)).reduce((s, e) => s + +e.amount, 0);
   $("#main").innerHTML = `
   <section class="hero"><div class="lbl">Total outstanding</div><div class="big" id="big">${inr(lastTotal)}</div>
     <div class="stats"><div><b>${owing.length} <span style="font-weight:300">of ${parties.length}</span></b><span>Parties owe you</span></div><div><b>${inr(recv)}</b><span>Received this month</span></div></div></section>
+  ${nonum ? `<button class="nudge" id="nudge">${ic("phone")}<span><b>${nonum} ${nonum === 1 ? "party has" : "parties have"} no WhatsApp number</b><br>Tap to add numbers so you can send reminders</span></button>` : ""}
   <div class="tools"><div class="srch">${ic("search")}<input id="sq" placeholder="Search parties" value="${esc(q)}"></div></div>
-  <div class="chips">${[["all", "All"], ["owing", "Owing"], ["settled", "Settled"]].map(([k, l]) => `<button class="chip ${flt === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
+  <div class="chips">${[["all", "All"], ["owing", "Owing"], ["settled", "Settled"], ...(nonum ? [["nonum", "No number · " + nonum]] : [])].map(([k, l]) => `<button class="chip ${flt === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
   <div id="plist"></div>`;
   countUp($("#big"), total, lastTotal); lastTotal = total;
+  const nd = $("#nudge"); if (nd) nd.onclick = () => { flt = "nonum"; renderList(); scrollTo(0, 0); };
   $("#sq").oninput = e => { q = e.target.value; fillList(); };
   document.querySelectorAll(".chip").forEach(c => c.onclick = () => { flt = c.dataset.f; document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c)); fillList(); });
   fillList();
@@ -83,16 +88,19 @@ function fillList() {
     .filter(p => p.name.toLowerCase().includes(q.toLowerCase()));
   if (flt === "owing") list = list.filter(p => p.bal > 0);
   if (flt === "settled") list = list.filter(p => p.bal <= 0);
+  if (flt === "nonum") list = list.filter(p => !(p.phone || "").trim());
   list.sort((a, b) => b.bal - a.bal);
   $("#plist").innerHTML = list.length ? list.map((p, i) => {
     const od = p.bal > 0 ? oldestDue(p.es) : null, last = p.es[0];
     const sub = last ? `Last activity ${ago(last.entry_date)}` : "No entries yet";
-    return `<button class="pcard" style="--i:${i}" data-id="${p.id}"><div class="av">${esc(initials(p.name))}</div>
-      <div class="mid"><div class="nm">${esc(p.name)}</div><div class="sb">${sub}</div></div>
+    return `<div class="pcard" role="button" tabindex="0" style="--i:${i}" data-id="${p.id}"><div class="av">${esc(initials(p.name))}</div>
+      <div class="mid"><div class="nmrow"><div class="nm">${esc(p.name)}</div>${(p.phone || "").trim() ? "" : `<button class="nonum" data-edit="${p.id}">${ic("phone")}Add number</button>`}</div><div class="sb">${sub}</div></div>
       <div class="rt"><div class="amt ${p.bal > 0 ? "due" : "ok"}">${p.bal > 0 ? inr(p.bal) : p.bal < 0 ? "+" + inr(-p.bal) : "Settled"}</div>
-      ${p.bal > 0 && od ? `<span class="pill">Due ${days(od)}d</span>` : p.bal <= 0 ? '<span class="pill g">Clear</span>' : ""}</div></button>`;
+      ${p.bal > 0 && od ? `<span class="pill">Due ${days(od)}d</span>` : p.bal <= 0 ? '<span class="pill g">Clear</span>' : ""}</div></div>`;
   }).join("") : `<div class="empty">${parties.length ? "No parties match." : "No parties yet.<br>Tap “Add party” to begin."}</div>`;
-  document.querySelectorAll(".pcard").forEach(r => r.onclick = () => { view = r.dataset.id; render(); scrollTo(0, 0); });
+  const go = r => { view = r.dataset.id; render(); scrollTo(0, 0); };
+  document.querySelectorAll(".pcard").forEach(r => { r.onclick = () => go(r); r.onkeydown = ev => { if (ev.target === r && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); go(r); } }; });
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = ev => { ev.stopPropagation(); openParty(parties.find(x => x.id === b.dataset.edit)); });
 }
 
 function renderParty() {
@@ -102,7 +110,8 @@ function renderParty() {
   const groups = []; es.forEach(e => { const m = fmonth(e.entry_date); let g = groups[groups.length - 1]; if (!g || g.m !== m) groups.push(g = { m, items: [] }); g.items.push(e); });
   let n = 0;
   $("#main").innerHTML = `<button class="back" id="bk">${ic("back")} All parties</button>
-  <div class="phead"><div class="av lg">${esc(initials(p.name))}</div><div><h2>${esc(p.name)}</h2><p>${ic("phone")}${esc(p.phone || "No number saved")}</p></div></div>
+  <div class="phead"><div class="av lg">${esc(initials(p.name))}</div><div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p>${ic("phone")}${esc(p.phone || "No number saved")}</p></div><button class="ibtn" id="ep" aria-label="Edit party">${ic("edit")}</button></div>
+  ${p.phone ? "" : `<button class="nudge" id="addnum" style="margin-top:0;margin-bottom:16px">${ic("phone")}<span><b>No WhatsApp number yet</b><br>Tap to add one so you can send reminders</span></button>`}
   <section class="hero"><div class="lbl">${bal < 0 ? "Advance paid" : "Outstanding"}</div><div class="big" id="big">${inr(0)}</div>
     <div class="stats"><div><b>${od ? days(od) + " days" : "—"}</b><span>Oldest due</span></div><div><b>${lastPay ? ago(lastPay.entry_date) : "—"}</b><span>Last payment</span></div></div></section>
   <div class="acts"><button class="btn" id="np">${ic("plus")}Purchase</button><button class="btn blush" id="rp">${ic("down")}Payment</button>
@@ -115,6 +124,8 @@ function renderParty() {
   <button class="dp" id="dparty">Delete this party</button>`;
   countUp($("#big"), Math.abs(bal));
   $("#bk").onclick = () => { view = null; render(); };
+  $("#ep").onclick = () => openParty(p);
+  const an = $("#addnum"); if (an) an.onclick = () => openParty(p);
   $("#np").onclick = () => openEntry("purchase");
   $("#rp").onclick = () => openEntry("payment");
   $("#wa").onclick = () => remind(p, bal, es);
@@ -134,7 +145,7 @@ function renderParty() {
 }
 
 function remind(p, bal, es) {
-  if (!p.phone) return toast("Add a WhatsApp number first");
+  if (!p.phone) { toast("Add a WhatsApp number first"); return openParty(p); }
   if (bal <= 0) return toast("Nothing is outstanding for this party");
   let ph = p.phone.replace(/\D/g, ""); if (ph.length === 10) ph = CFG.countryCode + ph;
   const recent = es.filter(e => e.kind === "purchase").slice(0, 5).map(e => `• ${fdate(e.entry_date)}: ${e.item || "Purchase"} – ${inr(e.amount)}`).join("\n");
@@ -151,12 +162,26 @@ function openEntry(k) {
 }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
-$("#addp").onclick = () => { $("#fp").reset(); $("#dp").showModal(); };
+let editId = null;
+function openParty(p) {
+  editId = p ? p.id : null; const f = $("#fp"); f.reset(); $("#pe").textContent = "";
+  $("#dpt").textContent = p ? "Edit party" : "New party";
+  if (p) { f.elements.name.value = p.name; f.elements.phone.value = p.phone || ""; }
+  $("#dp").showModal();
+  if (p && !(p.phone || "").trim()) setTimeout(() => f.elements.phone.focus(), 60);
+}
+$("#addp").onclick = () => openParty(null);
 $("#fp").onsubmit = async e => {
-  if (offline) return toast(OFFMSG);
-  const f = e.target;
-  const { error } = await sb.from("parties").insert({ name: f.name.value.trim(), phone: f.phone.value.trim() || null });
-  error ? toast("Could not save party") : (toast("Party added"), load());
+  e.preventDefault();
+  if (offline) return $("#pe").textContent = OFFMSG;
+  const f = e.target, name = f.elements.name.value.trim(), raw = f.elements.phone.value.trim();
+  const digits = raw.replace(/\D/g, "").replace(/^0+/, "");
+  if (!name) return $("#pe").textContent = "Please enter a name.";
+  if (raw && (digits.length < 8 || digits.length > 15)) return $("#pe").textContent = "Enter a valid number, e.g. 9876543210";
+  const row = { name, phone: digits || null };
+  const { error } = editId ? await sb.from("parties").update(row).eq("id", editId) : await sb.from("parties").insert(row);
+  if (error) return $("#pe").textContent = "Could not save. Please try again.";
+  $("#dp").close(); toast(editId ? "Party updated" : "Party added"); load();
 };
 $("#fe").onsubmit = async e => {
   if (offline) return toast(OFFMSG);
@@ -181,6 +206,7 @@ function loginMsg(err) {
   const m = String(err && err.message || err || "");
   if (/invalid login credentials/i.test(m)) return "Wrong email or password. If you are sure they are right, check that this user exists in your Supabase project (Authentication → Users).";
   if (/not confirmed/i.test(m)) return "This user's email is not confirmed. In Supabase open Authentication → Users, click the user's ⋯ menu and choose Confirm email.";
+  if (/invalid value|non iso|not a valid/i.test(m)) return "The Supabase key has invalid characters in it. Copy the full anon/publishable key again (use the Copy button), paste it into SUPABASE_ANON_KEY with no spaces, then redeploy.";
   if (/api key|apikey|jwt/i.test(m)) return "The Supabase key is wrong. Check SUPABASE_ANON_KEY in your settings, then redeploy.";
   if (/fetch|network|failed|load/i.test(m)) return "Cannot reach Supabase at " + (CFG.url || "(no URL set)") + ". Check SUPABASE_URL and your internet connection.";
   return m || "Could not sign in.";
@@ -188,6 +214,7 @@ function loginMsg(err) {
 $("#lf").onsubmit = async e => {
   e.preventDefault(); $("#le").textContent = ""; $("#lb").textContent = "Signing in…";
   let error = null;
+  if (!CFG.demo && !/^[\x21-\x7E]+$/.test(CFG.key || "")) { $("#lb").textContent = "Sign in"; return $("#le").textContent = loginMsg("invalid value"); }
   try { ({ error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value })); }
   catch (x) { error = x; }
   $("#lb").textContent = "Sign in";
